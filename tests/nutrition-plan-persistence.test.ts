@@ -123,6 +123,26 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("nutrition plan persistence", () => {
+  it("creates an independent draft atomically without changing the source or its children", async () => {
+    const { createIndependentNutritionPlan, getNutritionPlanById } = await import("@/lib/google/nutrition-management");
+    const source = structuredClone(rows);
+    const saved = await createIndependentNutritionPlan({ ...planInput(), id: "independent-plan", name: "Escenario viaje", status: "published", publishedFileId: "source-pdf", versionNumber: 9 });
+    expect(saved).toMatchObject({ id: "independent-plan", status: "review", publishedFileId: "", versionNumber: 0 });
+    expect(saved.meals[0].id).not.toBe(planInput().meals[0].id);
+    expect(rows.Plans[0]).toEqual(source.Plans[0]);
+    expect(rows.Meals.filter((row) => row[1] !== saved.id)).toEqual(source.Meals);
+    expect(rows.PlanFoods.filter((row) => row[1] !== saved.id)).toEqual(source.PlanFoods);
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+    expect((await getNutritionPlanById(saved.id))?.meals).toEqual(saved.meals);
+    await expect(createIndependentNutritionPlan({ ...saved, name: "Overwrite attempt" })).rejects.toThrow("NUTRITION_VARIANT_EXISTS");
+  });
+  it("leaves no partial variant when its transaction fails", async () => {
+    const { createIndependentNutritionPlan } = await import("@/lib/google/nutrition-management");
+    const before = structuredClone(rows);
+    mocks.write.mockRejectedValueOnce({ response: { status: 400 } });
+    await expect(createIndependentNutritionPlan({ ...planInput(), id: "independent-plan" })).rejects.toBeDefined();
+    expect(rows).toEqual(before);
+  });
   it("keeps a food addition request and its brand description when reloading and resolving it", async () => {
     const { createNutritionChangeRequest, listNutritionChangeRequests, resolveNutritionChangeRequest } =
       await import("@/lib/google/nutrition-management");
@@ -336,6 +356,16 @@ describe("nutrition plan persistence", () => {
 });
 
 describe("published plan snapshots", () => {
+  it("returns the diet sent to the athlete even when a newer draft is being edited", async () => {
+    rows.PlanVersions = [["sent", "plan-test", "athlete", 1, "2026-12-01T10:00:00Z", "file", "sent.pdf", JSON.stringify({ ...planInput(), name: "Sent plan" })]];
+    rows.Plans.push(["unsent", "athlete", "Athlete", "Unsent draft", "review", 0, 0, 0, "", "created", "2026-12-03", "", "", 0, "", "", 0]);
+    const { listPublishedNutritionPlansForAthlete } = await import("@/lib/google/nutrition-management");
+    const plans = await listPublishedNutritionPlansForAthlete("athlete");
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({ name: "Sent plan", status: "published", publishedAt: "2026-12-01T10:00:00Z" });
+    expect(plans[0].meals).toEqual(planInput().meals);
+    expect(await listPublishedNutritionPlansForAthlete("other-athlete")).toEqual([]);
+  });
   it.each([false, true])("reads %s-compressed legacy double snapshots and only writes canonical components", async (compressed) => {
     const { serializeNutritionPlanSnapshot, getPublishedNutritionPlanSnapshot } = await import("@/lib/google/nutrition-management");
     const plan: NutritionPlanFull = alternativePlan();

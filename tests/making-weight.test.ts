@@ -64,7 +64,7 @@ describe("making weight", () => {
     ).toBe("none");
   });
 
-  it("classifies a large absolute weight gap as critical near weigh-in", () => {
+  it("does not prescribe a cut when already below category", () => {
     const status = calculateMakingWeightStatus({
       competition: competition({
         date: "2026-09-15",
@@ -76,11 +76,12 @@ describe("making weight", () => {
     });
 
     expect(status.daysUntilWeighIn).toBe(11);
-    expect(status.cutRatioPercent).toBe(30);
-    expect(status.risk).toBe("critical");
+    expect(status.cutRatioPercent).toBe(0);
+    expect(status.weightToCutKg).toBe(0);
+    expect(status.risk).toBe("none");
   });
 
-  it("prefers the latest revision weight for the current weight", () => {
+  it("uses the newer daily weight instead of a stale weekly revision", () => {
     const revisions: RevisionEntry[] = [
       {
         nombre: "Atleta",
@@ -120,9 +121,9 @@ describe("making weight", () => {
     });
 
     expect(current).toEqual({
-      weightKg: 78.4,
-      date: "2026-08-20",
-      source: "revision"
+      weightKg: 77,
+      date: "2026-08-29",
+      source: "peak-mode"
     });
   });
 });

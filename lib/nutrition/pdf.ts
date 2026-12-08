@@ -37,7 +37,7 @@ type NutritionPlanPdfOptions = {
 
 type MacroChartKey = "proteinG" | "carbsG" | "fatG";
 
-const COLORS = {
+export const COLORS = {
   bg: "#070707",
   panel: "#121212",
   panelAlt: "#181818",
@@ -269,7 +269,7 @@ function fitFontSize(
   return minSize;
 }
 
-function drawPageBackground(doc: PDFKit.PDFDocument) {
+export function drawPageBackground(doc: PDFKit.PDFDocument) {
   doc.save();
   doc.rect(0, 0, doc.page.width, doc.page.height).fill(COLORS.bg);
   doc.rect(0, 0, doc.page.width, 6).fill(COLORS.yellow);
@@ -296,7 +296,7 @@ function drawPageBackground(doc: PDFKit.PDFDocument) {
   doc.restore();
 }
 
-function drawLogo(doc: PDFKit.PDFDocument, x: number, y: number, size: number) {
+export function drawLogo(doc: PDFKit.PDFDocument, x: number, y: number, size: number) {
   const logo = getLogoBuffer();
   doc.save();
   if (logo) {

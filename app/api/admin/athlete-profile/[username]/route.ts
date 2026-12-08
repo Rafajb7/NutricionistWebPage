@@ -1,3 +1,4 @@
+import { realDateSchema } from "@/lib/making-weight-plan";
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { deleteMemoryCache, getOrSetMemoryCache } from "@/lib/cache/memory-cache";
@@ -72,14 +73,16 @@ const patchSchema = z.object({
   makingWeightCompetition: z
     .object({
       id: z.string().min(1).max(200).optional(),
-      competitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      competitionDate: realDateSchema,
+      trackingStartDate: z.union([realDateSchema, z.literal("")]).optional(),
+      trackingDisabled: z.boolean().optional(),
       competitionName: z.string().min(2).max(180),
-      weighInDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+      weighInDate: realDateSchema.optional().or(z.literal("")),
       weighInTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
       targetWeightKg: z.coerce.number().min(1).max(800),
       location: z.string().min(2).max(180),
       description: z.string().max(1000).optional()
-    })
+    }).refine(v => (!v.weighInDate || v.weighInDate <= v.competitionDate) && (!v.trackingStartDate || v.trackingStartDate <= (v.weighInDate || v.competitionDate)), "Revisa las fechas de seguimiento y pesaje")
     .optional()
 });
 
@@ -371,6 +374,8 @@ export async function PATCH(req: Request, context: RouteContext) {
         username: resolved.sourceUsername,
         name: parsed.data.user?.name ?? resolved.targetUser.name,
         date: parsed.data.makingWeightCompetition.competitionDate,
+        trackingStartDate: parsed.data.makingWeightCompetition.trackingStartDate,
+        trackingDisabled: parsed.data.makingWeightCompetition.trackingDisabled,
         competitionName: parsed.data.makingWeightCompetition.competitionName,
         weighInDate:
           parsed.data.makingWeightCompetition.weighInDate ||

@@ -1,4 +1,6 @@
+import { makingWeightPlanSchema, type MakingWeightPlan, type StoredMakingWeightPlan } from "@/lib/making-weight-plan";
 import { randomUUID } from "node:crypto";
+import { makeNutritionVariant } from "@/lib/nutrition/variant";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { google, type sheets_v4 } from "googleapis";
 import { getEnv } from "@/lib/env";
@@ -97,6 +99,7 @@ const WORKSHEETS = {
   athletePrivateNotes: "AthletePrivateNotes",
   athleteRoadmapSteps: "AthleteRoadmapSteps",
   mealCompletions: "MealCompletions",
+  makingWeight: "MakingWeight",
   changeRequests: "ChangeRequests"
 } as const;
 
@@ -927,6 +930,7 @@ async function deleteWorksheetRowsWhere(
 // can otherwise leave a half-saved plan when a quota or network error occurs.
 async function writeNutritionPlanRows(input: {
   planId: string;
+  allowCreate?: boolean;
   planRow: Array<string | number>;
   mealRows?: Array<Array<string | number>>;
   entryRows?: Array<Array<string | number>>;
@@ -963,7 +967,7 @@ async function writeNutritionPlanRows(input: {
       const storedRows = worksheets.map((_, index) =>
         (response.data.valueRanges?.[index]?.values as string[][] | undefined) ?? []
       );
-      if (!storedRows[0].some((row) => String(row[0] ?? "").trim() === input.planId)) {
+      if (!input.allowCreate && !storedRows[0].some((row) => String(row[0] ?? "").trim() === input.planId)) {
         return false;
       }
 
@@ -1866,6 +1870,19 @@ export async function listNutritionPlansForAthlete(
     .map((plan) => buildFullPlan(dataset, plan));
 }
 
+export async function listPublishedNutritionPlansForAthlete(
+  athleteUsername: string
+): Promise<NutritionPlanFull[]> {
+  const dataset = await readNutritionDataset();
+  const username = normalizeUsername(athleteUsername);
+  return dataset.plans
+    .filter((plan) => normalizeUsername(plan.athleteUsername) === username)
+    .map((plan) => getLatestPlanSnapshotFromDataset(dataset, plan.id)
+      ?? (plan.status === "published" ? buildFullPlan(dataset, plan) : null))
+    .filter((plan): plan is NutritionPlanFull => Boolean(plan))
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+}
+
 export async function listInteractiveNutritionDataForAthlete(
   athleteUsername: string,
   options?: { date?: string }
@@ -2575,6 +2592,18 @@ export async function saveNutritionPlan(input: NutritionPlanFull): Promise<Nutri
   );
 }
 
+export async function createIndependentNutritionPlan(input: NutritionPlanFull): Promise<NutritionPlanFull> {
+  const dataset = await readNutritionDataset({ force: true });
+  if (dataset.plans.some((plan) => plan.id === input.id)) throw new Error("NUTRITION_VARIANT_EXISTS");
+  const plan = makeNutritionVariant(input, input.name.trim(), input.id);
+  await writeNutritionPlanRows({
+    planId: plan.id, allowCreate: true, planRow: serializePlan(plan),
+    mealRows: plan.meals.map(serializeMeal),
+    entryRows: plan.meals.flatMap((meal) => meal.entries.map(serializeEntry)),
+  });
+  return plan;
+}
+
 export async function duplicateNutritionPlan(planId: string): Promise<NutritionPlanFull | null> {
   const dataset = await readNutritionDataset({ force: true });
   const source = dataset.plans.find((plan) => plan.id === planId);
@@ -2770,4 +2799,42 @@ export async function markNutritionPlanPublished(input: {
     plans: dataset.plans.map((plan) => plan.id === updatedPlan.id ? updatedPlan : plan),
     versions: [...dataset.versions, { ...version, snapshotJson }]
   }, updatedPlan);
+}
+
+const MAKING_WEIGHT_HEADERS = ["Id", "AthleteUsername", "CompetitionId", "PlanJson", "UpdatedAt", "UpdatedBy"];
+let makingWeightReady: Promise<void> | null = null;
+async function ensureMakingWeightReady(): Promise<void> {
+  if (!makingWeightReady) makingWeightReady = (async () => {
+    const { spreadsheetId } = await ensureNutritionSheetsReady();
+    await ensureWorksheet(spreadsheetId, WORKSHEETS.makingWeight);
+    await ensureHeaderRows({ spreadsheetId, worksheets: [{ worksheetName: WORKSHEETS.makingWeight, headers: MAKING_WEIGHT_HEADERS }] });
+  })().catch(error => { makingWeightReady = null; throw error; });
+  return makingWeightReady;
+}
+export async function listMakingWeightPlans(username: string): Promise<StoredMakingWeightPlan[]> {
+  await ensureMakingWeightReady();
+  const rows = await readWorksheetRows(WORKSHEETS.makingWeight, MAKING_WEIGHT_HEADERS);
+  return rows.filter(r => normalizeUsername(r[1] || "") === normalizeUsername(username)).map(r => ({
+    plan: makingWeightPlanSchema.parse(JSON.parse(r[3])), updatedAt: r[4] || "", updatedBy: r[5] || "",
+  }));
+}
+const makingWeightWrites = new Map<string, Promise<unknown>>();
+export async function saveMakingWeightPlan(input: {
+  username: string; plan: MakingWeightPlan; expectedUpdatedAt: string; updatedBy: string;
+}): Promise<StoredMakingWeightPlan> {
+  const username = normalizeUsername(input.username);
+  const id = JSON.stringify([username, input.plan.competitionId]);
+  const previous = makingWeightWrites.get(id) ?? Promise.resolve();
+  const task = previous.catch(() => undefined).then(async () => {
+    const existing = (await listMakingWeightPlans(username)).find(s => s.plan.competitionId === input.plan.competitionId);
+    if ((existing?.updatedAt || "") !== input.expectedUpdatedAt) throw new Error("MAKING_WEIGHT_CONFLICT");
+    const plan = makingWeightPlanSchema.parse(input.plan);
+    const saved = { plan, updatedAt: new Date(Math.max(Date.now(), Date.parse(existing?.updatedAt || "") + 1 || 0)).toISOString(), updatedBy: input.updatedBy };
+    const row = [id, username, plan.competitionId, JSON.stringify(plan), saved.updatedAt, saved.updatedBy];
+    if (!await updateWorksheetRowById(WORKSHEETS.makingWeight, MAKING_WEIGHT_HEADERS, id, row))
+      await appendWorksheetRows(WORKSHEETS.makingWeight, MAKING_WEIGHT_HEADERS, [row]);
+    return saved;
+  });
+  makingWeightWrites.set(id, task);
+  try { return await task; } finally { if (makingWeightWrites.get(id) === task) makingWeightWrites.delete(id); }
 }

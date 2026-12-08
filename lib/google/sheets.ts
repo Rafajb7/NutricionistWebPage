@@ -86,6 +86,7 @@ export type RoutineSessionTarget = {
 export type PeakModeType = "titan" | "diablo";
 
 export type PeakModeDailyLogRow = {
+  missingFields?: string[];
   timestamp: string;
   fecha: string;
   nombre: string;
@@ -1797,19 +1798,19 @@ function toPeakModeLogValues(row: PeakModeDailyLogRow): Array<string | number> {
     row.nombre,
     row.usuario,
     row.modo,
-    row.pesoAyunasKg,
-    row.pesoNocturnoKg,
-    row.pasosDiarios,
-    row.aguaLitros,
-    row.frutaPiezas,
-    row.verduraRaciones,
-    row.cerealesIntegralesRaciones,
-    row.hambreEscala,
-    row.descansoEscala,
-    row.horasSueno,
-    row.estresEscala,
-    row.molestiasDigestivasEscala,
-    row.cumplimientoPlanEscala,
+    row.missingFields?.includes("pesoAyunasKg") ? "" : row.pesoAyunasKg,
+    row.missingFields?.includes("pesoNocturnoKg") ? "" : row.pesoNocturnoKg,
+    row.missingFields?.includes("pasosDiarios") ? "" : row.pasosDiarios,
+    row.missingFields?.includes("aguaLitros") ? "" : row.aguaLitros,
+    row.missingFields?.includes("frutaPiezas") ? "" : row.frutaPiezas,
+    row.missingFields?.includes("verduraRaciones") ? "" : row.verduraRaciones,
+    row.missingFields?.includes("cerealesIntegralesRaciones") ? "" : row.cerealesIntegralesRaciones,
+    row.missingFields?.includes("hambreEscala") ? "" : row.hambreEscala,
+    row.missingFields?.includes("descansoEscala") ? "" : row.descansoEscala,
+    row.missingFields?.includes("horasSueno") ? "" : row.horasSueno,
+    row.missingFields?.includes("estresEscala") ? "" : row.estresEscala,
+    row.missingFields?.includes("molestiasDigestivasEscala") ? "" : row.molestiasDigestivasEscala,
+    row.missingFields?.includes("cumplimientoPlanEscala") ? "" : row.cumplimientoPlanEscala,
     row.tuvoEntreno ? "SI" : "NO",
     row.dobleSesion ? "SI" : "NO"
   ];
@@ -1845,24 +1846,6 @@ async function listPeakModeDailySheetRowsForUser(username: string): Promise<Peak
     const molestiasDigestivasEscala = parseNumber(row[16]);
     const cumplimientoPlanEscala = parseNumber(row[17]);
 
-    if (
-      pesoAyunasKg === null ||
-      pesoNocturnoKg === null ||
-      pasosDiarios === null ||
-      aguaLitros === null ||
-      frutaPiezas === null ||
-      verduraRaciones === null ||
-      cerealesIntegralesRaciones === null ||
-      hambreEscala === null ||
-      descansoEscala === null ||
-      horasSueno === null ||
-      estresEscala === null ||
-      molestiasDigestivasEscala === null ||
-      cumplimientoPlanEscala === null
-    ) {
-      return;
-    }
-
     parsed.push({
       rowNumber: index + 2,
       timestamp: String(row[0] ?? "").trim(),
@@ -1870,19 +1853,20 @@ async function listPeakModeDailySheetRowsForUser(username: string): Promise<Peak
       nombre: String(row[2] ?? "").trim(),
       usuario,
       modo,
-      pesoAyunasKg,
-      pesoNocturnoKg,
-      pasosDiarios,
-      aguaLitros,
-      frutaPiezas,
-      verduraRaciones,
-      cerealesIntegralesRaciones,
-      hambreEscala,
-      descansoEscala,
-      horasSueno,
-      estresEscala,
-      molestiasDigestivasEscala,
-      cumplimientoPlanEscala,
+      missingFields: Object.entries({pesoAyunasKg,pesoNocturnoKg,pasosDiarios,aguaLitros,frutaPiezas,verduraRaciones,cerealesIntegralesRaciones,hambreEscala,descansoEscala,horasSueno,estresEscala,molestiasDigestivasEscala,cumplimientoPlanEscala}).filter(([,v]) => v === null).map(([k]) => k),
+      pesoAyunasKg: pesoAyunasKg ?? 0,
+      pesoNocturnoKg: pesoNocturnoKg ?? 0,
+      pasosDiarios: pasosDiarios ?? 0,
+      aguaLitros: aguaLitros ?? 0,
+      frutaPiezas: frutaPiezas ?? 0,
+      verduraRaciones: verduraRaciones ?? 0,
+      cerealesIntegralesRaciones: cerealesIntegralesRaciones ?? 0,
+      hambreEscala: hambreEscala ?? 0,
+      descansoEscala: descansoEscala ?? 0,
+      horasSueno: horasSueno ?? 0,
+      estresEscala: estresEscala ?? 0,
+      molestiasDigestivasEscala: molestiasDigestivasEscala ?? 0,
+      cumplimientoPlanEscala: cumplimientoPlanEscala ?? 0,
       tuvoEntreno: parseBoolean(row[18]),
       dobleSesion: parseBoolean(row[19])
     });
@@ -1929,43 +1913,26 @@ export async function listAllPeakModeDailyLogs(): Promise<PeakModeDailyLogRow[]>
     const molestiasDigestivasEscala = parseNumber(row[16]);
     const cumplimientoPlanEscala = parseNumber(row[17]);
 
-    if (
-      pesoAyunasKg === null ||
-      pesoNocturnoKg === null ||
-      pasosDiarios === null ||
-      aguaLitros === null ||
-      frutaPiezas === null ||
-      verduraRaciones === null ||
-      cerealesIntegralesRaciones === null ||
-      hambreEscala === null ||
-      descansoEscala === null ||
-      horasSueno === null ||
-      estresEscala === null ||
-      molestiasDigestivasEscala === null ||
-      cumplimientoPlanEscala === null
-    ) {
-      return;
-    }
-
     parsed.push({
       timestamp: String(row[0] ?? "").trim(),
       fecha,
       nombre: String(row[2] ?? "").trim(),
       usuario,
       modo,
-      pesoAyunasKg,
-      pesoNocturnoKg,
-      pasosDiarios,
-      aguaLitros,
-      frutaPiezas,
-      verduraRaciones,
-      cerealesIntegralesRaciones,
-      hambreEscala,
-      descansoEscala,
-      horasSueno,
-      estresEscala,
-      molestiasDigestivasEscala,
-      cumplimientoPlanEscala,
+      missingFields: Object.entries({pesoAyunasKg,pesoNocturnoKg,pasosDiarios,aguaLitros,frutaPiezas,verduraRaciones,cerealesIntegralesRaciones,hambreEscala,descansoEscala,horasSueno,estresEscala,molestiasDigestivasEscala,cumplimientoPlanEscala}).filter(([,v]) => v === null).map(([k]) => k),
+      pesoAyunasKg: pesoAyunasKg ?? 0,
+      pesoNocturnoKg: pesoNocturnoKg ?? 0,
+      pasosDiarios: pasosDiarios ?? 0,
+      aguaLitros: aguaLitros ?? 0,
+      frutaPiezas: frutaPiezas ?? 0,
+      verduraRaciones: verduraRaciones ?? 0,
+      cerealesIntegralesRaciones: cerealesIntegralesRaciones ?? 0,
+      hambreEscala: hambreEscala ?? 0,
+      descansoEscala: descansoEscala ?? 0,
+      horasSueno: horasSueno ?? 0,
+      estresEscala: estresEscala ?? 0,
+      molestiasDigestivasEscala: molestiasDigestivasEscala ?? 0,
+      cumplimientoPlanEscala: cumplimientoPlanEscala ?? 0,
       tuvoEntreno: parseBoolean(row[18]),
       dobleSesion: parseBoolean(row[19])
     });
@@ -2138,3 +2105,19 @@ export async function recordAppEventLog(input: {
 }
 
 export type { AppUser };
+
+// Correct a single existing answer without deleting or reordering unrelated revision rows.
+export async function updateRevisionAnswerForUser(input: {
+  username: string; date: string; question: string; answer: string; expectedAnswer: string;
+}): Promise<void> {
+  const rows = await listRevisionSheetRowsForUser(input.username);
+  const target = rows.find(r => r.fecha === input.date && r.pregunta === input.question);
+  if (!target || target.respuesta !== input.expectedAnswer) throw new Error("MAKING_WEIGHT_CONFLICT");
+  const env = getEnv();
+  const spreadsheetId = await resolveSpreadsheetIdByName(env.GOOGLE_REVISION_SHEET_NAME);
+  const sheets = await getSheetsClient();
+  await sheets.spreadsheets.values.update({
+    spreadsheetId, range: `'${env.GOOGLE_REVISION_WORKSHEET_NAME}'!E${target.rowNumber}`,
+    valueInputOption: "RAW", requestBody: { values: [[input.answer]] },
+  });
+}

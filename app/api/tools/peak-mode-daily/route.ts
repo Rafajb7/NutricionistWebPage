@@ -33,8 +33,8 @@ function requiredNumberSchema(options: { min: number; max: number; integer?: boo
 const payloadSchema = z
   .object({
     date: z.string().regex(DATE_ONLY_REGEX).optional(),
-    pesoAyunasKg: requiredNumberSchema({ min: 20, max: 250 }),
-    pesoNocturnoKg: requiredNumberSchema({ min: 20, max: 300 }),
+    pesoAyunasKg: z.preprocess((v) => v == null || (typeof v === "string" && !v.trim()) ? null : v, requiredNumberSchema({ min: 20, max: 250 }).nullable()),
+    pesoNocturnoKg: z.preprocess((v) => v == null || (typeof v === "string" && !v.trim()) ? null : v, requiredNumberSchema({ min: 20, max: 300 }).nullable()),
     pasosDiarios: requiredNumberSchema({ min: 0, max: 100000, integer: true }),
     aguaLitros: requiredNumberSchema({ min: 0, max: 20 }),
     frutaPiezas: requiredNumberSchema({ min: 0, max: 20 }),
@@ -252,10 +252,14 @@ export async function POST(req: NextRequest) {
         nombre: auth.session.name,
         usuario: username,
         modo: activeMode.mode,
-        ...formData
+        ...formData,
+        pesoAyunasKg: formData.pesoAyunasKg ?? 0,
+        pesoNocturnoKg: formData.pesoNocturnoKg ?? 0,
+        missingFields: (["pesoAyunasKg", "pesoNocturnoKg"] as const).filter((key) => formData[key] === null),
       }
     });
     deleteMemoryCache(`making-weight:${username.trim().toLowerCase()}`);
+    deleteMemoryCache(`admin:athlete-profile:${username.trim().toLowerCase()}`);
     deleteMemoryCache("admin:making-weight-critical-alerts");
 
     logInfo("Peak mode daily log upserted", {

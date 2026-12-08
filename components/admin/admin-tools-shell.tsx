@@ -14,6 +14,7 @@ import {
   Utensils,
   UsersRound,
   WalletCards,
+  Scale,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/brand-logo";
@@ -674,6 +675,7 @@ export function AdminToolsShell({ user }: AdminToolsShellProps) {
               <WalletCards className="h-4 w-4" />
               Finanzas
             </Link>
+            <Link href="/tools/making-weight" className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2 text-sm text-brand-muted transition hover:bg-white/10"><Scale className="h-4 w-4" />Making Weight</Link>
             <span className="inline-flex items-center gap-2 rounded-xl border border-brand-accent/35 bg-brand-accent/10 px-3 py-2 text-xs text-brand-text">
               <Shield className="h-4 w-4" />
               Herramientas exclusivas de admin
