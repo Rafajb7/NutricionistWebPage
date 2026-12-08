@@ -108,7 +108,7 @@ export function getLatestRevisionWeight(
   revisions: Array<RevisionEntry | RevisionRow>
 ): { weightKg: number; date: string } | null {
   const candidates = revisions
-    .filter((entry) => normalizeQuestion(entry.pregunta).includes("peso"))
+    .filter((entry) => /^(peso medio semanal|peso actual|peso en ayunas|peso ayunas|peso corporal|peso)(\s*\(kg\))?$/.test(normalizeQuestion(entry.pregunta)))
     .map((entry) => {
       const weightKg = parseNumber(entry.respuesta);
       if (weightKg === null || weightKg <= 0 || weightKg > 800) return null;
@@ -127,7 +127,7 @@ export function getLatestPeakModeWeight(
   logs: PeakModeDailyLogRow[]
 ): { weightKg: number; date: string } | null {
   const candidates = logs
-    .filter((log) => Number.isFinite(log.pesoAyunasKg) && log.pesoAyunasKg > 0)
+    .filter((log) => !log.missingFields?.includes("pesoAyunasKg") && Number.isFinite(log.pesoAyunasKg) && log.pesoAyunasKg > 0)
     .map((log) => ({
       weightKg: log.pesoAyunasKg,
       date: log.fecha
@@ -141,9 +141,9 @@ export function getCurrentMakingWeightValue(input: {
   peakModeLogs?: PeakModeDailyLogRow[];
 }): { weightKg: number; date: string; source: "peak-mode" | "revision" } | null {
   const revision = getLatestRevisionWeight(input.revisions);
-  if (revision) return { ...revision, source: "revision" };
   const peak = getLatestPeakModeWeight(input.peakModeLogs ?? []);
-  if (peak) return { ...peak, source: "peak-mode" };
+  if (peak && (!revision || peak.date >= revision.date)) return { ...peak, source: "peak-mode" };
+  if (revision) return { ...revision, source: "revision" };
   return null;
 }
 
@@ -164,13 +164,13 @@ export function calculateMakingWeightStatus(input: {
   const hasWeights =
     currentWeightKg !== null &&
     targetWeightKg !== null &&
-    currentWeightKg > 0 &&
-    targetWeightKg > 0;
+    Number.isFinite(currentWeightKg) && Number.isFinite(targetWeightKg) &&
+    currentWeightKg > 0 && targetWeightKg > 0;
   let weightToCutKg: number | null = null;
   let cutRatioPercent: number | null = null;
   if (hasWeights) {
-    weightToCutKg = Math.abs(currentWeightKg - targetWeightKg);
-    cutRatioPercent = (100 * Math.abs(currentWeightKg - targetWeightKg)) / targetWeightKg;
+    weightToCutKg = Math.max(0, currentWeightKg - targetWeightKg);
+    cutRatioPercent = (100 * weightToCutKg) / targetWeightKg;
   }
   let risk: MakingWeightRiskLevel = "none";
   if (hasWeights && cutRatioPercent !== null) {

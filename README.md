@@ -269,3 +269,157 @@ payload` en los logs de Vercel y correlacionar `planId`, hora y codigo.
 3. Configura al menos `SESSION_SECRET` y las credenciales de Google (env vars o `credentials.json`).
 4. Deploy.
 5. Verifica que la service account siga compartida en Sheets/Drive.
+
+## Herramienta Making Weight
+
+El administrador accede desde Herramientas > Making Weight, al nivel de Finanzas
+y Gestión nutricional. Permite buscar un atleta y gestionar su preparación.
+Perfil 360 muestra únicamente el Resumen y un enlace a la herramienta con ese
+atleta y competición seleccionados. La herramienta trabaja con seis apartados:
+Resumen, Competición, Evaluación inicial, Protocolos, Seguimiento y Recetario.
+
+El Resumen contiene siete mediciones: primer día frente al actual, ayunas frente
+al registro anterior, noche frente al registro anterior, ayunas de hoy menos
+precama de ayer, media de pasos de los últimos siete días, distancia a la categoría
+y días hasta la competición (no hasta el pesaje). Debajo muestra kcal y macros
+del plan guardado más recientemente, con su estado y enlace al plan concreto
+en Gestión nutricional. Los totales usan la primera opción de cada comida incluida.
+La gráfica combina líneas de peso en ayunas/precama con columnas de pasos al fondo
+y dos escalas independientes. Incluye los registros disponibles desde el inicio.
+
+En escritorio, el bloque superior reserva un tercio al resumen de la competición
+y dos tercios a las siete mediciones. Incluye un icono de estado con motivo:
+verde, atención o peligro, usando los umbrales existentes de exceso sobre categoría
+y días al pesaje. Si falta información o el peso tiene más de dos días, solicita
+actualizar los datos en vez de mostrar verde. El día del pesaje, superar el límite
+se marca como objetivo en peligro. El plan nutricional y la gráfica ocupan todo
+el ancho debajo de este bloque; en móvil las columnas se apilan.
+
+En Seguimiento, la tabla precede a siete tarjetas de gráficas: ayunas, noche,
+pasos, agua, calidad del sueño, estrés y hambre. Siempre se muestran los registros
+desde el inicio del corte, sin selector de periodo. Los pesos muestran su diferencia
+con la medición válida anterior de la misma columna.
+Verde significa reducir el exceso sobre categoría y rojo aumentarlo;
+dentro de categoría se usa un indicador neutro. Los títulos omiten las escalas
+entre paréntesis y las raciones, conservando kg, L y h.
+Los dos pesos del formulario Titán/Diablo son opcionales: se guardan vacíos,
+se muestran como «-» y cortan la línea de la gráfica sin interpolar ni dibujar cero.
+Las disponibilidades de cocina, sauna, supermercado y bañera se pueden elegir
+al crear la competición y se guardan en su protocolo; también se pueden editar
+después en el contexto de la competición.
+
+- Registrar o editar la competición conserva el calendario existente. El inicio
+  personalizado del seguimiento y la desactivación se guardan en las propiedades
+  privadas del evento y se aplican al acceso real del formulario Titán/Diablo.
+  Sin personalización se mantienen las ventanas de 21 y 7 días, referidas al pesaje.
+- La Evaluación inicial muestra todas las respuestas de la última revisión y el
+  último plan publicado, recuperando la versión enviada aunque exista un borrador
+  posterior. Las preparaciones nuevas toman su fecha y peso inicial de esa revisión;
+  los inicios ya guardados se conservan y pueden actualizarse explícitamente con
+  «Usar última revisión como inicio». Si falta el peso en la última revisión, queda
+  sin datos: no se mezcla con una revisión anterior. El protocolo conserva logística,
+  federación, ventana de recuperación, objetivo D-7, ritmo previsto y respuesta menstrual.
+- Se puede vincular un plan nutricional del atleta. Al guardar se captura una
+  referencia de sus kcal, macros, fibra y sodio; los cambios posteriores del plan
+  no alteran esa referencia histórica. Actualizarla exige la acción explícita del
+  editor. Las cantidades de agua bebida se registran aparte del agua de alimentos.
+- En perfiles femeninos, Evaluación inicial incluye un calendario menstrual por
+  mes, con detalle seleccionable de fases estimadas, pesos registrados y observaciones.
+  Destaca D-7 a D-1, la competición y el pesaje por separado; avisa cuando coinciden
+  con los últimos siete días del ciclo estimado o los dos primeros del sangrado.
+  Es un recordatorio de posible retención, no una predicción de kilos ni un ajuste
+  de dieta, categoría o deshidratación. Requiere seguimiento activo, regularidad
+  confirmada, inicio reciente y duración habitual
+  del ciclo. No se solicita duración del sangrado ni se estima su fin: se señala
+  el inicio en el día 1 y la fase folicular puede incluir días de sangrado.
+  Los valores antiguos de duración se conservan por compatibilidad y no intervienen
+  en el cálculo. Usa una aproximación ovulatoria de duración del ciclo menos
+  14 días (ventana orientativa de ±1), limitada a ciclos de 21–35 días sin solapamiento
+  y a tres ciclos desde el inicio comunicado. No estima hacia atrás, con datos
+  desactualizados, ciclos irregulares o ausencia de menstruación. Se ha eliminado
+  el campo de anticoncepción hormonal. El calendario solo aparece en atletas mujeres.
+  Los protocolos antiguos conservan notas e historial y requieren completar los nuevos
+  datos; se guardan mediante «Guardar protocolo» y no se exponen al atleta.
+  Referencias: [peso y agua corporal](https://pubmed.ncbi.nlm.nih.gov/37395124/),
+  [retención percibida](https://pmc.ncbi.nlm.nih.gov/articles/PMC3154522/) y
+  [consenso de seguimiento en deporte](https://pmc.ncbi.nlm.nih.gov/articles/PMC12458775/).
+- Cada escenario tiene criterios, objetivos nutricionales, acción y recuperación
+  privados. El administrador marca qué escenarios puede ver el atleta. Este ve
+  sus indicaciones, fechas y si es el protocolo activo o una alternativa compartida.
+  Los escenarios antiguos sin selección explícita quedan ocultos. Las recetas pueden copiar ingredientes de las comidas
+  vinculadas, asociarse a un escenario y compartirse individualmente. Una receta
+  asociada solo es visible si también lo es su escenario.
+  Cada plato admite una imagen JPG, PNG o WebP de hasta 5 MB y 25 megapíxeles,
+  normalizada a JPEG sin metadatos. Se almacena en Drive privado y solo se entrega
+  al administrador o al atleta propietario cuando la receta está compartida.
+- En Recetario, «Exportar recetario a PDF» descarga todas las recetas del editor,
+  incluidos los cambios sin guardar, sin modificar el protocolo. Usa el formato
+  horizontal, colores, logotipo y tipografía de los PDF nutricionales actuales,
+  con índice navegable, ingredientes, preparación, escenario y fotografía del plato. La exportación
+  requiere sesión de administrador y comprueba la competición del atleta.
+- En Protocolos, cada escenario permite crear una alternativa desde la dieta base
+  (por defecto, el último plan enviado). El editor integrado permite cambiar cantidades,
+  añadir/quitar alimentos del catálogo y comidas, conservar opciones y alternativas,
+  y comparar sus kcal/macros con la base. Se guarda como un plan independiente en
+  revisión con identificadores nuevos, mediante una única transacción de Sheets.
+  El plan base conserva su contenido y publicación. La dieta del escenario puede
+  volver a editarse aquí mientras esté en revisión; guardar actualiza sus objetivos.
+  El vínculo con el escenario se conserva con «Guardar protocolo». Activar un
+  escenario no publica su dieta: la publicación se realiza en Gestión nutricional.
+- El atleta accede desde Dashboard > Making Weight (`/tools/making-weight`) a sus
+  indicaciones y recetas, con la cabecera habitual, navegación, nombre y cierre de sesión.
+  También dispone de siete gráficas: ayunas, noche, pasos, agua, calidad del sueño,
+  estrés y hambre. La API entrega solo las mediciones de su sesión desde el inicio
+  del corte hasta hoy (o el pesaje si ya pasó), sin selector de periodo. Si no se
+  definió el inicio del corte, utiliza el inicio del seguimiento de la competición
+  o los 21 días previos al pesaje. Los valores ausentes se conservan como huecos.
+  Se ha retirado el cuestionario de dieta; la información
+  procede de las revisiones y del plan publicado. No recibe notas clínicas,
+  objetivos de escenarios, comparaciones nutricionales ni análisis menstrual.
+- El nutricionista puede corregir registros diarios y respuestas de revisiones.
+  Las correcciones actualizan sus fuentes originales e invalidan las cachés de
+  Perfil 360, energía y alertas. Las imágenes quedan fuera de este editor.
+
+### Criterios de cálculo
+
+El ritmo se autocompleta como `((peso actual − objetivo) / peso actual × 100) /
+(días hasta el pesaje / 7)`, sin pérdidas pendientes por debajo del objetivo.
+Si faltan datos o ya llegó el pesaje, queda sin cálculo. El nutricionista puede
+introducir un porcentaje manual, que se conserva al guardar, o volver al cálculo
+automático. Es una referencia matemática; no prescribe un ritmo de pérdida seguro.
+
+El peso actual es la medición válida más reciente; en igualdad de fecha se
+prioriza ayunas. Una respuesta de peso objetivo no se interpreta como medición.
+Estar por debajo del límite de categoría no genera un corte de peso pendiente.
+La pérdida nocturna usa la noche anterior menos las ayunas del día siguiente;
+no se calcula si falta uno de esos registros. Las medias excluyen valores
+faltantes, conservan ceros realmente registrados y cuentan días únicos. Para
+comparar dos medias semanales se requieren al menos tres pesos por semana.
+Los objetivos y las decisiones nutricionales siempre los establece el profesional. Los cortes pasados se
+consultan con fecha de referencia en el pesaje.
+
+El diseño distingue el descenso previo del peso, el pesaje y la recuperación,
+con horarios configurables por federación. No genera pautas automáticas de
+restricción de agua/sodio ni interpreta una fase menstrual como diagnóstico.
+Referencias de diseño: [guías AIS de making weight](https://www.ausport.gov.au/ais/position_statements/making-weight-in-weight-category-sports)
+y [reglamento técnico IPF](https://www.powerlifting.sport/rules/codes/info/technical-rules).
+
+### Persistencia y permisos
+
+La pestaña `MakingWeight` se crea de forma diferida en el spreadsheet ya utilizado
+por Gestión nutricional. No requiere variables de entorno nuevas. Guarda una
+fila por atleta y competición: identificador, usuario, competición, protocolo
+JSON, fecha de modificación y editor. Las entradas usan `RAW` y se validan con
+Zod, incluyendo fechas reales, límites, referencias entre escenarios y recetas,
+propiedad de competición/plan y tamaño máximo del documento.
+
+Las rutas admin están protegidas por `requireAdminSession`; la ruta del atleta
+resuelve exclusivamente su usuario de sesión y usa una lista explícita de campos
+públicos. El guardado del protocolo comprueba la versión previamente leída y
+serializa escrituras concurrentes de la misma competición dentro del proceso.
+Google Sheets no ofrece una transacción CAS entre instancias; este mecanismo
+no equivale a un bloqueo distribuido. La interfaz conserva el borrador cuando
+falla el guardado y avisa al cerrar con cambios pendientes.
+
+Pruebas específicas: `making-weight`, `making-weight-plan`, `making-weight-route`,
+`making-weight-ui`, `making-weight-storage` y `competition-mode`.

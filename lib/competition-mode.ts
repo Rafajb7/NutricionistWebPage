@@ -2,6 +2,9 @@ export type CompetitionMode = "none" | "titan" | "diablo";
 
 export type CompetitionEventDate = {
   date: string;
+  weighInDate?: string;
+  trackingStartDate?: string;
+  trackingDisabled?: boolean;
 };
 
 export type ActiveCompetitionMode = {
@@ -69,9 +72,17 @@ export function getActiveCompetitionMode(
 ): ActiveCompetitionMode | null {
   const windows = events
     .map((event) => {
-      const daysUntilCompetition = toDaysUntilCompetition(event.date, fromDate);
+      if (event.trackingDisabled) return null;
+      const date = event.weighInDate || event.date;
+      const daysUntilCompetition = toDaysUntilCompetition(date, fromDate);
       if (daysUntilCompetition === null) return null;
-      return toWindowForDaysUntil(event.date, daysUntilCompetition);
+      if (event.trackingStartDate) {
+        const untilStart = toDaysUntilCompetition(event.trackingStartDate, fromDate);
+        if (untilStart === null || untilStart > 0 || daysUntilCompetition < 0) return null;
+        return { mode: daysUntilCompetition <= 7 ? "diablo" as const : "titan" as const,
+          competitionDate: date, daysUntilCompetition, startsOn: event.trackingStartDate, endsOn: date };
+      }
+      return toWindowForDaysUntil(date, daysUntilCompetition);
     })
     .filter((value): value is ActiveCompetitionMode => Boolean(value))
     .sort((a, b) => {

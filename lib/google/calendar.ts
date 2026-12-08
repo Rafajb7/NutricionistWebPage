@@ -16,6 +16,8 @@ export type CompetitionCalendarEvent = {
   location: string;
   description: string;
   createdAt: string;
+  trackingStartDate?: string;
+  trackingDisabled?: boolean;
 };
 
 export type AdminCompetitionCalendarEvent = CompetitionCalendarEvent & {
@@ -37,6 +39,8 @@ export type AdminCalendarEvent = {
 };
 
 type CompetitionEventInput = {
+  trackingStartDate?: string;
+  trackingDisabled?: boolean;
   username: string;
   name: string;
   date: string;
@@ -197,6 +201,8 @@ function mapEvent(event: calendar_v3.Schema$Event): CompetitionCalendarEvent | n
     weighInDate,
     weighInTime,
     targetWeightKg,
+    trackingStartDate: privateProps.matTrackingStartDate || "",
+    trackingDisabled: privateProps.matTrackingDisabled === "true",
     location: event.location?.trim() || "",
     description: extractCompetitionCustomDescription(description),
     createdAt: event.created?.trim() || ""
@@ -285,7 +291,9 @@ function buildCompetitionEventRequestBody(input: CompetitionEventInput): calenda
         matEventKind: COMPETITION_EVENT_KIND,
         matWeighInDate: weighInDate,
         matWeighInTime: input.weighInTime,
-        matTargetWeightKg: targetWeightKg === null ? "" : String(targetWeightKg)
+        matTargetWeightKg: targetWeightKg === null ? "" : String(targetWeightKg),
+        ...(input.trackingStartDate !== undefined ? { matTrackingStartDate: input.trackingStartDate } : {}),
+        ...(input.trackingDisabled !== undefined ? { matTrackingDisabled: String(input.trackingDisabled) } : {})
       }
     }
   };
@@ -426,7 +434,13 @@ export async function updateCompetitionEventForUser(
   const updated = await calendar.events.patch({
     calendarId,
     eventId,
-    requestBody: buildCompetitionEventRequestBody(input)
+    requestBody: {
+      ...buildCompetitionEventRequestBody(input),
+      extendedProperties: { private: {
+        ...existing.data.extendedProperties?.private,
+        ...buildCompetitionEventRequestBody(input).extendedProperties?.private,
+      } },
+    }
   });
 
   const phaseEvents = await calendar.events.list({

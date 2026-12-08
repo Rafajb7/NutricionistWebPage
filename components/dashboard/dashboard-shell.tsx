@@ -157,6 +157,7 @@ type WeeklyStepsAverage = {
 type PeakMode = "none" | "titan" | "diablo";
 
 type PeakModeDailyLog = {
+  missingFields?: string[];
   timestamp: string;
   fecha: string;
   nombre: string;
@@ -239,8 +240,8 @@ function createEmptyPeakModeForm(): PeakModeFormState {
 
 function toPeakModeFormFromLog(log: PeakModeDailyLog): PeakModeFormState {
   return {
-    pesoAyunasKg: String(log.pesoAyunasKg),
-    pesoNocturnoKg: String(log.pesoNocturnoKg),
+    pesoAyunasKg: log.missingFields?.includes("pesoAyunasKg") || !(log.pesoAyunasKg > 0) ? "" : String(log.pesoAyunasKg),
+    pesoNocturnoKg: log.missingFields?.includes("pesoNocturnoKg") || !(log.pesoNocturnoKg > 0) ? "" : String(log.pesoNocturnoKg),
     pasosDiarios: String(log.pasosDiarios),
     aguaLitros: String(log.aguaLitros),
     frutaPiezas: String(log.frutaPiezas),
@@ -1174,8 +1175,6 @@ export function DashboardShell({ user }: DashboardShellProps) {
     }
 
     const requiredTextValues = [
-      peakDailyForm.pesoAyunasKg,
-      peakDailyForm.pesoNocturnoKg,
       peakDailyForm.pasosDiarios,
       peakDailyForm.aguaLitros,
       peakDailyForm.frutaPiezas,
@@ -1190,7 +1189,7 @@ export function DashboardShell({ user }: DashboardShellProps) {
     ];
 
     if (requiredTextValues.some((value) => !value.trim()) || !peakDailyForm.tuvoEntreno) {
-      toast.error("Debes completar todos los campos del formulario diario.");
+      toast.error("Completa los campos del formulario diario. Los dos pesos son opcionales.");
       return;
     }
 
@@ -1213,7 +1212,11 @@ export function DashboardShell({ user }: DashboardShellProps) {
     };
     const targetDate = peakSelectedDate || peakToday || toLocalDateOnly(new Date());
 
-    if (Object.values(payload).some((value) => value === null)) {
+    if (Object.entries(payload).some(([key, value]) => {
+      if (value !== null) return false;
+      if (key === "pesoAyunasKg" || key === "pesoNocturnoKg") return peakDailyForm[key].trim() !== "";
+      return true;
+    })) {
       toast.error("Revisa los valores numericos del formulario diario.");
       return;
     }
@@ -1565,6 +1568,9 @@ export function DashboardShell({ user }: DashboardShellProps) {
                   Herramientas
                 </BrandButton>
               </Link>
+              <Link href="/tools/making-weight">
+                <BrandButton variant="ghost" className="w-full justify-center px-4 py-2 sm:w-auto">Making Weight</BrandButton>
+              </Link>
               <Link href="/nutrition-plans">
                 <BrandButton variant="ghost" className="w-full justify-center px-4 py-2 sm:w-auto">
                   Planes nutricionales
@@ -1694,6 +1700,7 @@ export function DashboardShell({ user }: DashboardShellProps) {
                 : "No hay registro guardado para esta fecha. Puedes completarlo ahora si esta dentro de la ventana activa."}
             </div>
 
+            <p className="mt-3 text-sm text-brand-muted">Los pesos son opcionales. Si no te has podido pesar, deja ese campo vacío.</p>
             <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               <PeakNumberField
                 icon={Scale}

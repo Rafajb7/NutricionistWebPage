@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/require-session";
-import { canUserAccessPhotoFile, downloadDriveFile } from "@/lib/google/drive";
+import { canUserAccessPhotoFile, downloadDriveFile, getMakingWeightRecipeImageOwner } from "@/lib/google/drive";
 import { listRevisionRowsForUser } from "@/lib/google/sheets";
 import { logError } from "@/lib/logger";
 
@@ -59,6 +59,11 @@ export async function GET(_req: Request, context: RouteContext) {
           ? true
           : await isFileReferencedInUserRevisions(auth.session.username, fileId);
       if (!hasRevisionReference) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      // Recipe visibility is checked by its dedicated endpoint. A revision URL
+      // must not grant access to an image from a hidden recipe or scenario.
+      if (auth.session.permission !== "admin" && await getMakingWeightRecipeImageOwner(fileId)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }

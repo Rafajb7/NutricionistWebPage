@@ -501,6 +501,28 @@ export async function downloadDriveFile(fileId: string): Promise<{
   };
 }
 
+export async function uploadMakingWeightRecipeImage(input: { username: string; competitionId: string; buffer: Buffer }): Promise<string> {
+  const drive = await getDriveClient();
+  const root = await ensureDriveFolder(drive, getEnv().GOOGLE_DRIVE_ROOT_FOLDER_ID, "Making Weight - Recetas");
+  const username = normalizeUserFolderKey(input.username);
+  if (!username) throw new Error("Invalid athlete");
+  const folder = await ensureDriveFolder(drive, root, username);
+  const file = await drive.files.create({
+    requestBody: { name: `receta-${Date.now()}.jpg`, parents: [folder], appProperties: { mwUsername: username, matCompetitionId: input.competitionId, matFileType: "making-weight-recipe" } },
+    media: { mimeType: "image/jpeg", body: Readable.from(input.buffer) }, fields: "id", supportsAllDrives: true,
+  });
+  if (!file.data.id) throw new Error("Image upload failed");
+  return file.data.id;
+}
+
+export async function getMakingWeightRecipeImageOwner(fileId: string) {
+  const drive = await getDriveReadOnlyClient();
+  const file = await drive.files.get({ fileId, fields: "appProperties,mimeType,trashed,size", supportsAllDrives: true });
+  const properties = file.data.appProperties;
+  if (file.data.trashed || properties?.matFileType !== "making-weight-recipe" || file.data.mimeType !== "image/jpeg" || Number(file.data.size) > 5 * 1024 * 1024) return null;
+  return { username: properties.mwUsername, competitionId: properties.matCompetitionId };
+}
+
 export async function getDriveFileThumbnail(fileId: string): Promise<{
   data: Buffer;
   mimeType: string;

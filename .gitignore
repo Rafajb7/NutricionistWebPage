@@ -24,3 +24,8 @@ pnpm-debug.log*
 
 # service account secrets
 credentials.json
+
+# local verification artifacts and compiler cache
+/tmp/
+/output/
+*.tsbuildinfo

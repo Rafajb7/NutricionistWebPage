@@ -1536,6 +1536,7 @@ export function AdminNutritionManagementShell({
     searchParams.get("athlete") ?? "",
   );
   const initialRequestParam = (searchParams.get("request") ?? "").trim();
+  const initialPlanParam = (searchParams.get("plan") ?? "").trim();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [foods, setFoods] = useState<NutritionFood[]>([]);
   const [plans, setPlans] = useState<NutritionPlanSummary[]>([]);
@@ -1941,7 +1942,8 @@ export function AdminNutritionManagementShell({
       setSelectedAthlete(athlete);
       const firstPlan = requestedChange
         ? nextPlans.find((item) => item.id === requestedChange.planId)
-        : nextPlans.find((item) => item.athleteUsername === athlete);
+        : nextPlans.find((item) => item.id === initialPlanParam && item.athleteUsername === athlete)
+          ?? nextPlans.find((item) => item.athleteUsername === athlete);
       if (requestedChange?.status === "pending") {
         pendingRequestToApplyRef.current = requestedChange.id;
       }
@@ -1952,7 +1954,7 @@ export function AdminNutritionManagementShell({
     } finally {
       setLoading(false);
     }
-  }, [initialAthleteParam, initialRequestParam]);
+  }, [initialAthleteParam, initialRequestParam, initialPlanParam]);
 
   useEffect(() => {
     void loadInitialData();
